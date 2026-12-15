@@ -25,6 +25,19 @@ jobs:
         uses: actions/checkout@v6
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Validate Pages files
+        shell: bash
+        run: |
+          test -f web/index.html
+          env_file="$(find web -type f \( -name '.env' -o -name '.env.*' \) -print -quit)"
+          if [[ -n "$env_file" ]]; then
+            echo "::error::Environment files must not be published from web/"
+            exit 1
+          fi
+          if grep -RIlE 'AIza[0-9A-Za-z_-]{30,}|GEMINI_API(_KEY)?[[:space:]]*=' web; then
+            echo "::error::Potential Gemini API key found in web/"
+            exit 1
+          fi
       - name: Upload website files
         uses: actions/upload-pages-artifact@v4
         with:

@@ -2,43 +2,33 @@
 
 Trip Buddy is a responsive trip-planning chat webpage.
 
-The Python backend is a Flask app in `web_app.py`; it serves the frontend and
-chat API together. Gemini calls stay on the backend, so the API key is never
-sent to browser JavaScript.
-
 ## GitHub Pages
 
-GitHub Pages serves the static frontend only. On GitHub Pages, Trip Buddy uses
-built-in answers for common travel questions and does not call Gemini or require
-an API key.
+The GitHub Actions workflow publishes the contents of `web/` as a static
+website. The frontend files are:
 
-1. Push the `main` branch to GitHub.
-2. In the repository, open **Settings → Pages** and set the source to **GitHub Actions**.
-3. The workflow in `.github/workflows/pages.yml` publishes the `web` directory.
+- `web/index.html` — the main page and Trip Buddy interface.
+- `web/styles.css` — the page styles.
+- `web/app.js` — chat interactions and built-in travel answers.
+- There are no separate image files; the page uses inline SVGs and CSS.
 
-The project site URL is `https://srinithirajesh1408.github.io/tripbuddy/`.
+To publish, push to the `main` branch and set **Settings → Pages → Build and
+deployment → Source** to **GitHub Actions**. The workflow verifies that
+`web/index.html` exists and blocks environment files and Gemini API key
+patterns before uploading the `web/` directory. Root-level Python files and
+`.env` files are not part of the published artifact.
 
-## Deploy the complete app to Render
+GitHub Pages only hosts static files and cannot execute the Python backend.
+On the standard `github.io` URL, the chat interface remains available with its
+built-in answers for common travel questions, but it does not call Gemini.
+Gemini-powered responses and the backend chat/status APIs require a separately
+hosted Python service; keep `GEMINI_API_KEY` on that server and never put it in
+frontend JavaScript.
 
-1. Push this repository to GitHub. Do not commit `.env`; it is ignored by Git.
-2. In Render, choose **New → Blueprint** and connect this GitHub repository.
-   Render will read `render.yaml` and create the web service.
-3. In the Render service's environment settings, add `GEMINI_API_KEY` with
-   your Gemini API key. Keep it as a secret environment variable; do not put it
-   in source code or the browser.
-4. Deploy the service. Render uses the following commands:
+## Run the Python backend locally
 
-   - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `gunicorn web_app:app --bind 0.0.0.0:$PORT`
-
-Render supplies `PORT`; the start command binds the Flask app to `0.0.0.0`.
-Set `GEMINI_MODEL` optionally to select a Gemini model; otherwise the
-application's configured default is used. The app also serves its HTML, CSS,
-JavaScript, and chat API from the same service.
-
-## Run locally
-
-From the project directory in PowerShell, run:
+The Python backend remains in `web_app.py` and `chatbot.py`. To run it locally,
+use PowerShell from the project directory:
 
 ```powershell
 py -3 -m venv .venv
@@ -48,5 +38,5 @@ python web_app.py
 ```
 
 Set `GEMINI_API_KEY` in a local `.env` file or in the current shell before
-starting the server. The `.env` file is ignored by Git. Without an API key, the
-app continues to provide its built-in travel answers.
+starting the server to enable Gemini. Keep `.env` out of Git; without a key,
+the backend uses its built-in travel answers.
