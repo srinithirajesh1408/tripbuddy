@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f4">
+    <title>Trip Buddy — travel planning, made easy</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Trip Buddy home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M5 18.5 27 7l-7.5 22-4.1-9.2L5 18.5Z" fill="currentColor"/>
+              <path d="m15.4 19.8 7.3-7.2" stroke="#f6f7f4" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">trip buddy<span>.</span></span>
+        </a>
+        <div class="topbar-right">
+          <span id="service-status" class="service-status">
+            <span class="status-dot"></span>
+            Connecting
+          </span>
+          <button id="new-chat" class="new-chat" type="button" title="Start a new chat">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+            <span>New chat</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="welcome-panel">
+          <div class="eyebrow"><span class="eyebrow-line"></span> YOUR NEXT ADVENTURE</div>
+          <h1>Where will<br>curiosity take <em>you?</em></h1>
+          <p class="welcome-copy">
+            Big plans or little details — get a hand with making your next trip feel like yours.
+          </p>
+
+          <div class="prompt-heading">A few places to start</div>
+          <div class="prompt-list">
+            <button class="prompt-card" type="button" data-prompt="Plan a 3-day trip to Kyoto with a mix of culture and great food.">
+              <span class="prompt-icon icon-sun" aria-hidden="true">01</span>
+              <span><strong>Plan an itinerary</strong><small>Make the most of a few days</small></span>
+              <span class="prompt-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="prompt-card" type="button" data-prompt="Help me make a packing list for a week-long trip.">
+              <span class="prompt-icon icon-leaf" aria-hidden="true">02</span>
+              <span><strong>Pack like a pro</strong><small>Bring what you need, not everything</small></span>
+              <span class="prompt-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="prompt-card" type="button" data-prompt="How can I plan a trip on a budget?">
+              <span class="prompt-icon icon-wave" aria-hidden="true">03</span>
+              <span><strong>Travel on a budget</strong><small>Spend thoughtfully, explore more</small></span>
+              <span class="prompt-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+
+          <div class="side-note">
+            <span class="note-icon" aria-hidden="true">✳</span>
+            <p>Good trips leave room for a little spontaneity.</p>
+          </div>
+        </aside>
+
+        <section class="chat-panel" aria-label="Trip Buddy chat">
+          <div class="chat-header">
+            <div class="chat-avatar" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M6 17 26 7l-7 20-3.8-8.3L6 17Z" fill="currentColor"/>
+                <path d="m15.2 18.7 6.4-6.3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <div class="assistant-name">Your travel sidekick</div>
+              <div class="assistant-subtitle">Here for the plans and the plot twists</div>
+            </div>
+            <span class="chat-header-tag">TRIP PLANNING</span>
+          </div>
+
+          <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions">
+            <div class="day-divider"><span>LET'S GET GOING</span></div>
+            <article class="message-row assistant-row">
+              <div class="message-avatar" aria-hidden="true">t.</div>
+              <div class="message-content">
+                <div class="message-meta">Trip Buddy <time>just now</time></div>
+                <div class="bubble assistant-bubble">
+                  Hey there! Tell me where you're headed, or what part of the trip you're figuring out. We'll make a plan that feels like <em>you</em>.
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="chat-footer">
+            <form id="chat-form" class="composer">
+              <label class="sr-only" for="message-input">Your trip question</label>
+              <input
+                id="message-input"
+                name="message"
+                type="text"
+                maxlength="4000"
+                autocomplete="off"
+                placeholder="Ask anything about your trip..."
+                required
+              >
+              <button id="send-button" class="send-button" type="submit" aria-label="Send message" title="Send message">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </form>
+            <p class="privacy-note">Trip Buddy can make mistakes. Double-check important travel details with official sources.</p>
+          </div>
+        </section>
+      </main>
+      <footer class="page-footer"><span>MADE FOR THE WAY YOU WANDER</span><span class="footer-spark">✳</span></footer>
+    </div>
+  </body>
+</html>
