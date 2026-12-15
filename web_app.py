@@ -1,14 +1,13 @@
-"""Serve the Trip Buddy webpage and its local chat API."""
+"""Flask web application for the Trip Buddy chat interface."""
 
-import json
 import os
 import threading
 import uuid
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import chatbot
+from flask import Flask, jsonify, render_template, request, send_from_directory
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 
 ROOT = Path(__file__).resolve().parent
@@ -16,150 +15,112 @@ WEB_ROOT = ROOT / "web"
 API_KEY, MODEL = chatbot.load_settings()
 PORT = int(os.environ.get("PORT", "8000"))
 RENDER_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").lower()
-SERVER_HOST = "0.0.0.0" if RENDER_HOSTNAME else "127.0.0.1"
-ALLOWED_HOSTS = (
-    {RENDER_HOSTNAME}
-    if RENDER_HOSTNAME
-    else {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-)
-HISTORIES = {}
-HISTORIES_LOCK = threading.Lock()
+SERVER_HOST = "0.0.0.0"
 MAX_MESSAGE_LENGTH = 4000
 MAX_REQUEST_SIZE = 16_384
 MAX_CONVERSATIONS = 100
 MAX_HISTORY_MESSAGES = 20
-STATIC_FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
-    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-}
+HISTORIES = {}
+HISTORIES_LOCK = threading.Lock()
+
+app = Flask(__name__, template_folder=str(WEB_ROOT), static_folder=None)
+app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_SIZE
 
 
-class TripBuddyHandler(BaseHTTPRequestHandler):
-    """Handle static assets and chat requests for the local web app."""
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'"
+    )
+    return response
 
-    def _is_allowed_host(self):
-        return self.headers.get("Host", "").lower() in ALLOWED_HOSTS
 
-    def _send_bytes(self, status, content_type, body):
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_error):
+    return jsonify({"error": "Request is empty or too large."}), 413
 
-    def _send_json(self, status, payload):
-        body = json.dumps(payload).encode("utf-8")
-        self._send_bytes(status, "application/json; charset=utf-8", body)
 
-    def do_GET(self):
-        if not self._is_allowed_host():
-            self._send_json(403, {"error": "This host is not allowed."})
-            return
+@app.get("/")
+@app.get("/index.html")
+def index():
+    return render_template("index.html")
 
-        path = urlsplit(self.path).path
-        if path == "/api/status":
-            self._send_json(200, {"gemini_enabled": bool(API_KEY)})
-            return
 
-        static_file = STATIC_FILES.get(path)
-        if static_file is None:
-            self._send_json(404, {"error": "Not found."})
-            return
+@app.get("/api/status")
+def status():
+    return jsonify({"gemini_enabled": bool(API_KEY)})
 
-        filename, content_type = static_file
-        body = (WEB_ROOT / filename).read_bytes()
-        self._send_bytes(200, content_type, body)
 
-    def do_POST(self):
-        if not self._is_allowed_host():
-            self._send_json(403, {"error": "This host is not allowed."})
-            return
-        if urlsplit(self.path).path != "/api/chat":
-            self._send_json(404, {"error": "Not found."})
-            return
-        if self.headers.get_content_type() != "application/json":
-            self._send_json(415, {"error": "Send the question as JSON."})
-            return
+@app.get("/<path:filename>")
+def static_files(filename):
+    if filename == "index.html":
+        return render_template("index.html")
+    return send_from_directory(WEB_ROOT, filename)
 
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            self._send_json(400, {"error": "Invalid request size."})
-            return
-        if content_length <= 0 or content_length > MAX_REQUEST_SIZE:
-            self._send_json(413, {"error": "Request is empty or too large."})
-            return
 
-        try:
-            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self._send_json(400, {"error": "Request must contain valid JSON."})
-            return
-        if not isinstance(payload, dict):
-            self._send_json(400, {"error": "Request must be a JSON object."})
-            return
+@app.post("/api/chat")
+def chat():
+    if not request.is_json:
+        return jsonify({"error": "Send the question as JSON."}), 415
 
-        message = payload.get("message")
-        if not isinstance(message, str) or not message.strip():
-            self._send_json(400, {"error": "Enter a trip question first."})
-            return
-        if len(message) > MAX_MESSAGE_LENGTH:
-            self._send_json(413, {"error": "Please keep your question under 4000 characters."})
-            return
+    content_length = request.content_length
+    if content_length is None or content_length <= 0:
+        return jsonify({"error": "Request is empty or too large."}), 413
+    if content_length > MAX_REQUEST_SIZE:
+        return jsonify({"error": "Request is empty or too large."}), 413
 
-        conversation_id = payload.get("conversation_id")
-        if not isinstance(conversation_id, str):
-            self._send_json(400, {"error": "Invalid conversation."})
-            return
-        try:
-            conversation_id = str(uuid.UUID(conversation_id))
-        except ValueError:
-            self._send_json(400, {"error": "Invalid conversation."})
-            return
+    try:
+        payload = request.get_json()
+    except BadRequest:
+        return jsonify({"error": "Request must contain valid JSON."}), 400
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request must be a JSON object."}), 400
 
-        try:
-            if API_KEY:
-                with HISTORIES_LOCK:
-                    history = HISTORIES.setdefault(conversation_id, [])
-                    answer = chatbot.get_gemini_response(
-                        message, API_KEY, MODEL, history
-                    )
-                    history[:] = history[-MAX_HISTORY_MESSAGES:]
-                    if len(HISTORIES) > MAX_CONVERSATIONS:
-                        oldest_id = next(iter(HISTORIES))
-                        if oldest_id != conversation_id:
-                            del HISTORIES[oldest_id]
-            else:
-                answer = chatbot.get_response(message)
-        except RuntimeError as error:
-            self._send_json(502, {"error": str(error)})
-            return
+    message = payload.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({"error": "Enter a trip question first."}), 400
+    if len(message) > MAX_MESSAGE_LENGTH:
+        return jsonify(
+            {"error": "Please keep your question under 4000 characters."}
+        ), 413
 
-        self._send_json(200, {"answer": answer})
+    conversation_id = payload.get("conversation_id")
+    if not isinstance(conversation_id, str):
+        return jsonify({"error": "Invalid conversation."}), 400
+    try:
+        conversation_id = str(uuid.UUID(conversation_id))
+    except ValueError:
+        return jsonify({"error": "Invalid conversation."}), 400
 
-    def log_message(self, format_string, *args):
-        """Log requests without recording chat content."""
-        super().log_message(format_string, *args)
+    try:
+        if API_KEY:
+            with HISTORIES_LOCK:
+                history = HISTORIES.setdefault(conversation_id, [])
+                answer = chatbot.get_gemini_response(
+                    message, API_KEY, MODEL, history
+                )
+                history[:] = history[-MAX_HISTORY_MESSAGES:]
+                if len(HISTORIES) > MAX_CONVERSATIONS:
+                    oldest_id = next(iter(HISTORIES))
+                    if oldest_id != conversation_id:
+                        del HISTORIES[oldest_id]
+        else:
+            answer = chatbot.get_response(message)
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+
+    return jsonify({"answer": answer})
 
 
 def main():
-    """Start the Trip Buddy web server on its configured interface."""
-    server = ThreadingHTTPServer((SERVER_HOST, PORT), TripBuddyHandler)
+    """Run the Flask development server for local use."""
     mode = "Gemini enabled" if API_KEY else "built-in answers"
     if RENDER_HOSTNAME:
         print(f"Trip Buddy ({mode}) is listening on port {PORT}")
     else:
         print(f"Trip Buddy ({mode}) is available at http://127.0.0.1:{PORT}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nStopping Trip Buddy.")
-    finally:
-        server.server_close()
+    app.run(host=SERVER_HOST, port=PORT)
 
 
 if __name__ == "__main__":
